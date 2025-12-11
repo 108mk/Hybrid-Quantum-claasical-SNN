@@ -1,7 +1,7 @@
 # Hybrid-Quantum-claasical-SNN
-During my internship at TATA Elxsi, I worked on a spiking neural network for neuromorphic object detection. I implemented a classical SNN on N-MNIST, N-CIFAR10, and then finally on the N-CARS dataset. I extended the work on a hybrid Quantum-classical SNN to assess how useful Quantum VQE could be for object detection on noise-augmented Neuromorphic datasets.
+During my internship at TATA Elxsi, I worked on a spiking neural network for neuromorphic object detection. I implemented a classical SNN on N-MNIST, N-CIFAR10, and then finally on the N-CARS dataset. I extended the work on a hybrid Quantum-classical SNN to assess the utility of Quantum VQE for object detection on noise-augmented Neuromorphic datasets.
 
-**Outcomes: **
+**Outcomes:**
 (i) The current spiking neural network suffers from a training issue, as gradient-based methods are not always suitable for them.
 (ii) Quantum-classical spiking neural networks inherit the weaknesses of VQA (variation quantum algorithms); thus, a conclusive quantum speedup was not very apparent.
 
