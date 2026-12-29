@@ -146,21 +146,49 @@ def longer_training(raw_long: Path, accuracy: pd.DataFrame, training: pd.DataFra
     same_start = bool(len(merged) and (merged.loss_long == merged.loss_main).all()
                       and (merged.accuracy_long == merged.accuracy_main).all())
 
-    wide_main = table.pivot_table(index=["dataset", "seed"], columns="model", values="accuracy_main")
-    wide_long = table.pivot_table(index=["dataset", "seed"], columns="model", values="accuracy_long")
-    below_main = below_long = 0
-    for model in QUANTUM:
-        was_below = wide_main[REFERENCE] - wide_main[model] > GAP
-        below_main += int(was_below.sum())
-        below_long += int(((wide_long[REFERENCE] - wide_long[model] > GAP) & was_below).sum())
-    # the rule the repeated runs were chosen by: some quantum head more than GAP below the reference, clean test set
+    # the rule the first set of repeated runs was chosen by: some quantum head more than GAP below the
+    # reference on the clean test set after the main run
     all_main = accuracy[accuracy.noise == "clean"].pivot_table(index=["dataset", "seed"], columns="model",
                                                                values="accuracy") * 100
     by_rule = {run for run in all_main.index if (all_main.loc[run, REFERENCE] - all_main.loc[run, QUANTUM] > GAP).any()}
+    order = lambda run: (data.DATASETS.index(run[0]), run[1])   # noqa: E731
     runs = {(m["dataset"], m["seed"]) for m in long_meta}
+    stalled_runs = sorted(runs & by_rule, key=order)
+
+    # the heads that had stalled, before and after
+    wide_main = table.pivot_table(index=["dataset", "seed"], columns="model", values="accuracy_main")
+    wide_long = table.pivot_table(index=["dataset", "seed"], columns="model", values="accuracy_long")
+    gaps_main, gaps_long = [], []
+    for model in QUANTUM:
+        for run in stalled_runs:
+            gap = wide_main.loc[run, REFERENCE] - wide_main.loc[run, model]
+            if gap > GAP:
+                gaps_main.append(gap)
+                gaps_long.append(wide_long.loc[run, REFERENCE] - wide_long.loc[run, model])
+
+    # datasets for which every seed of the main run was repeated: a full comparison at both lengths
+    complete = []
+    for dataset in data.DATASETS:
+        seeds_main = set(accuracy[accuracy.dataset == dataset].seed)
+        if seeds_main and seeds_main == {seed for name, seed in runs if name == dataset}:
+            part_long = long_accuracy[long_accuracy.dataset == dataset]
+            part_main = accuracy[accuracy.dataset == dataset]
+            groups_long, groups_main = per_seed_group_means(part_long), per_seed_group_means(part_main)
+            complete.append({
+                "dataset": dataset, "n_seeds": len(seeds_main),
+                "table_long": mean_sd_table(groups_long), "table_main": mean_sd_table(groups_main),
+                "diffs_long": paired_differences(groups_long, REFERENCE), "diffs_main": paired_differences(groups_main, REFERENCE),
+                "pooled_long": pooled_differences(part_long, REFERENCE), "pooled_main": pooled_differences(part_main, REFERENCE),
+            })
+    others = runs - by_rule
     return {"table": table, "epochs_long": sorted(epochs_long), "epochs_main": epochs_main, "same_start": same_start,
-            "below_main": below_main, "below_long": below_long, "matches_rule": runs == by_rule,
-            "runs": sorted(runs, key=lambda run: (data.DATASETS.index(run[0]), run[1]))}
+            "runs": sorted(runs, key=order), "stalled_runs": stalled_runs, "covers_rule": by_rule <= runs,
+            "below_main": len(gaps_main), "below_long": int(sum(gap > GAP for gap in gaps_long)),
+            "median_gap_main": float(np.median(gaps_main)) if gaps_main else float("nan"),
+            "median_gap_long": float(np.median(gaps_long)) if gaps_long else float("nan"),
+            "complete": complete,
+            "others_explained": bool(others) and all(name in {c["dataset"] for c in complete} for name, _ in others),
+            "others": sorted(others, key=order)}
 
 
 # ---------------------------------------------------------------------------
@@ -443,33 +471,84 @@ def write_results(out: Path, accuracy, training, meta, table, diffs, diffs_snn, 
     ]
 
     if longer is not None:
-        epochs = " and ".join(str(e) for e in longer["epochs_long"])
-        runs = ", ".join(f"{DATASET_NAMES[d]} seed {k}" for d, k in longer["runs"])
-        lines += [
-            "## Longer training of the heads", "",
-            (f"Every run in which a quantum head was more than {GAP:g} points below the `{REFERENCE}` head on the clean "
-             f"test set ({len(longer['runs'])} runs)" if longer["matches_rule"] else f"{len(longer['runs'])} runs")
-            + f" was repeated with {epochs} head epochs instead of {longer['epochs_main']} (`results/raw_long/`): {runs}. "
-            "Everything else is unchanged.", "",
-            (f"The first {longer['epochs_main']} epochs of every repeated run reproduce the main run exactly, "
-             "so each row below is the same training continued."
-             if longer["same_start"] else
-             f"The first {longer['epochs_main']} epochs of the repeated runs do not reproduce the main runs exactly."), "",
-            _md_table(
-                ["Dataset", "Seed", "Model", f"Test accuracy, {longer['epochs_main']} epochs", f"Test accuracy, {epochs} epochs",
-                 f"Training loss, {longer['epochs_main']} epochs", f"Training loss, {epochs} epochs"],
-                [[DATASET_NAMES[r.dataset], str(r.seed), f"`{r.model}`", f"{r.accuracy_main:.1f}", f"{r.accuracy_long:.1f}",
-                  f"{r.loss_main:.3f}", f"{r.loss_long:.3f}"]
-                 for d, k in longer["runs"] for m in heads.HEADS
-                 for _, r in longer["table"][(longer["table"].dataset == d) & (longer["table"].seed == k)
-                                             & (longer["table"].model == m)].iterrows()]), "",
-            f"In these runs, {longer['below_main']} quantum heads were more than {GAP:g} points below `{REFERENCE}` after "
-            f"{longer['epochs_main']} epochs. After {epochs} epochs, {longer['below_long']} of them still were.", "",
-        ]
+        lines += longer_section(longer)
 
     env = json.loads((out / "environment.json").read_text())
     lines += ["## Environment", "", ", ".join(f"{key} {value}" for key, value in env.items()) + ".", ""]
     (out / "RESULTS.md").write_text("\n".join(lines))
+
+
+def _run_list(runs) -> str:
+    return ", ".join(f"{DATASET_NAMES[d]} seed {k}" for d, k in runs)
+
+
+def longer_section(longer: dict) -> list[str]:
+    """The RESULTS.md section on the runs repeated with more head epochs."""
+    short, long_ = longer["epochs_main"], " and ".join(str(e) for e in longer["epochs_long"])
+    lines = [
+        "## Longer training of the heads", "",
+        f"{len(longer['runs'])} runs were repeated with {long_} head epochs instead of {short} (`results/raw_long/`). "
+        "Everything else is unchanged. "
+        + (f"The first {short} epochs of every repeated run reproduce the main run exactly, so the longer run is the "
+           "same training continued." if longer["same_start"] else
+           f"The first {short} epochs of the repeated runs do not reproduce the main runs exactly."), "",
+        "The repeated runs are:", "",
+    ]
+    if longer["stalled_runs"]:
+        which = "every run" if longer["covers_rule"] else "runs"
+        lines.append(f"- {which} in which a quantum head was more than {GAP:g} points below the `{REFERENCE}` head on the "
+                     f"clean test set after {short} epochs ({len(longer['stalled_runs'])} runs: {_run_list(longer['stalled_runs'])});")
+    if longer["others"]:
+        if longer["others_explained"]:
+            names = " and ".join(DATASET_NAMES[c["dataset"]] for c in longer["complete"])
+            lines.append(f"- the other seeds of {names}, so that every seed of {names} exists at both training lengths.")
+        else:
+            lines.append(f"- {_run_list(longer['others'])}.")
+    lines.append("")
+
+    if longer["stalled_runs"]:
+        table = longer["table"]
+        lines += [
+            "### Runs in which a quantum head had stalled", "",
+            _md_table(
+                ["Dataset", "Seed", "Model", f"Test accuracy, {short} epochs", f"Test accuracy, {long_} epochs",
+                 f"Training loss, {short} epochs", f"Training loss, {long_} epochs"],
+                [[DATASET_NAMES[r.dataset], str(r.seed), f"`{r.model}`", f"{r.accuracy_main:.1f}", f"{r.accuracy_long:.1f}",
+                  f"{r.loss_main:.3f}", f"{r.loss_long:.3f}"]
+                 for d, k in longer["stalled_runs"] for m in heads.HEADS
+                 for _, r in table[(table.dataset == d) & (table.seed == k) & (table.model == m)].iterrows()]), "",
+            f"Test accuracy is on the clean test set. {longer['below_main']} quantum heads were more than {GAP:g} points "
+            f"below `{REFERENCE}` after {short} epochs; after {long_} epochs {longer['below_long']} of them still "
+            f"{'was' if longer['below_long'] == 1 else 'were'}. The median gap of the {longer['below_main']} fell from "
+            f"{longer['median_gap_main']:.1f} to {longer['median_gap_long']:.1f} points.", "",
+        ]
+
+    for part in longer["complete"]:
+        name = DATASET_NAMES[part["dataset"]]
+
+        def cell(frame, model, noise=None):
+            rows = frame[frame.model == model] if noise is None else frame[(frame.model == model) & (frame.noise == noise)]
+            return _interval(rows.iloc[0])
+
+        def accuracy_cell(frame, model):
+            row = frame[(frame.noise == "clean") & (frame.model == model)].iloc[0]
+            return _pm(row["mean"], row["sd"])
+
+        header = ["Noise"] + [f"`{m}`, {e} epochs" for m in QUANTUM for e in (short, long_)]
+        rows = [[GROUP_NAMES[g]] + [cell(frame, m, g) for m in QUANTUM for frame in (part["diffs_main"], part["diffs_long"])]
+                for g in GROUP_NAMES]
+        rows.append([f"all {len(noise.conditions())} conditions"] + [cell(frame, m) for m in QUANTUM
+                                             for frame in (part["pooled_main"], part["pooled_long"])])
+        lines += [
+            f"### {name}: all {part['n_seeds']} seeds at both training lengths", "",
+            "Test accuracy without noise (%), mean ± standard deviation over seeds:", "",
+            _md_table(["Head epochs"] + [f"`{m}`" for m in MODELS],
+                      [[str(short)] + [accuracy_cell(part["table_main"], m) for m in MODELS],
+                       [long_] + [accuracy_cell(part["table_long"], m) for m in MODELS]]), "",
+            f"Quantum heads minus the `{REFERENCE}` head, mean paired difference [95% CI], percentage points:", "",
+            _md_table(header, rows), "",
+        ]
+    return lines
 
 
 START = "<!-- results:start (written by rebuild/make_report.py from the raw files; do not edit) -->"
@@ -508,12 +587,23 @@ def summary_block(table, diffs, pooled, spread, longer, datasets, n_seeds, figur
         f"![Quantum heads minus the classical head]({figures}/differences_vs_classical.png)", "",
     ]
     if longer is not None:
-        epochs = " and ".join(str(e) for e in longer["epochs_long"])
-        lines += [
-            f"In {longer['below_main']} runs a quantum head ended more than {GAP:g} points below the classical head. "
-            f"Training those heads for {epochs} epochs instead of {longer['epochs_main']} left {longer['below_long']} "
-            f"of the {longer['below_main']} still more than {GAP:g} points below.", "",
-        ]
+        short, long_ = longer["epochs_main"], " and ".join(str(e) for e in longer["epochs_long"])
+        if longer["below_main"]:
+            lines += [
+                f"**Training length.** The heads were trained for {short} epochs. In {longer['below_main']} runs a quantum "
+                f"head ended more than {GAP:g} points below the classical head. Continued to {long_} epochs, "
+                f"{longer['below_long']} of the {longer['below_main']} still "
+                f"{'was' if longer['below_long'] == 1 else 'were'}, and the median gap of the {longer['below_main']} fell "
+                f"from {longer['median_gap_main']:.1f} to {longer['median_gap_long']:.1f} points.", "",
+            ]
+        for part in longer["complete"]:
+            lines += [
+                f"{DATASET_NAMES[part['dataset']]} was repeated in full with {long_} head epochs ({part['n_seeds']} seeds). "
+                "Difference from `classical` over all conditions [95% CI]:", "",
+                _md_table(["Head", f"{short} epochs", f"{long_} epochs"],
+                          [[f"`{m}`", _interval(part["pooled_main"][part["pooled_main"].model == m].iloc[0]),
+                            _interval(part["pooled_long"][part["pooled_long"].model == m].iloc[0])] for m in QUANTUM]), "",
+            ]
     lines += [f"All tables, the accuracy under each noise family and the training curves: [{results}]({results}).", "", END]
     return "\n".join(lines)
 

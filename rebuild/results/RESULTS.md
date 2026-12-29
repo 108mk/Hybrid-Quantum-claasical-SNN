@@ -287,6 +287,45 @@ Mean over seeds. The last column is the change in training loss over the final f
 | Imagenette (grey, 28 px) | `quantum_declared` | 1.355 | 45.2 | 0.00 |
 | Imagenette (grey, 28 px) | `quantum_mari` | 1.361 | 44.6 | 0.00 |
 
+## Longer training of the heads
+
+6 runs were repeated with 200 head epochs instead of 40 (`results/raw_long/`). Everything else is unchanged. The first 40 epochs of every repeated run reproduce the main run exactly, so the longer run is the same training continued.
+
+The repeated runs are:
+
+- every run in which a quantum head was more than 5 points below the `classical` head on the clean test set after 40 epochs (6 runs: MNIST seed 1, MNIST seed 3, MNIST seed 6, MNIST seed 7, Fashion-MNIST seed 6, Kuzushiji-MNIST seed 3);
+
+### Runs in which a quantum head had stalled
+
+| Dataset | Seed | Model | Test accuracy, 40 epochs | Test accuracy, 200 epochs | Training loss, 40 epochs | Training loss, 200 epochs |
+| --- | --- | --- | --- | --- | --- | --- |
+| MNIST | 1 | `classical` | 93.4 | 93.5 | 0.164 | 0.149 |
+| MNIST | 1 | `quantum_2023` | 92.2 | 93.5 | 0.225 | 0.181 |
+| MNIST | 1 | `quantum_declared` | 91.5 | 92.6 | 0.180 | 0.174 |
+| MNIST | 1 | `quantum_mari` | 85.0 | 89.0 | 0.459 | 0.358 |
+| MNIST | 3 | `classical` | 92.9 | 92.5 | 0.170 | 0.174 |
+| MNIST | 3 | `quantum_2023` | 90.4 | 92.5 | 0.211 | 0.221 |
+| MNIST | 3 | `quantum_declared` | 92.4 | 92.8 | 0.174 | 0.169 |
+| MNIST | 3 | `quantum_mari` | 71.1 | 90.5 | 0.643 | 0.319 |
+| MNIST | 6 | `classical` | 93.3 | 92.7 | 0.192 | 0.166 |
+| MNIST | 6 | `quantum_2023` | 76.5 | 77.4 | 0.461 | 0.427 |
+| MNIST | 6 | `quantum_declared` | 92.1 | 93.0 | 0.195 | 0.170 |
+| MNIST | 6 | `quantum_mari` | 92.4 | 93.4 | 0.241 | 0.188 |
+| MNIST | 7 | `classical` | 92.9 | 93.5 | 0.160 | 0.158 |
+| MNIST | 7 | `quantum_2023` | 93.5 | 93.6 | 0.190 | 0.173 |
+| MNIST | 7 | `quantum_declared` | 93.2 | 93.2 | 0.206 | 0.188 |
+| MNIST | 7 | `quantum_mari` | 77.0 | 93.8 | 0.447 | 0.184 |
+| Fashion-MNIST | 6 | `classical` | 91.8 | 92.4 | 0.208 | 0.180 |
+| Fashion-MNIST | 6 | `quantum_2023` | 90.2 | 91.5 | 0.302 | 0.240 |
+| Fashion-MNIST | 6 | `quantum_declared` | 91.5 | 91.5 | 0.255 | 0.212 |
+| Fashion-MNIST | 6 | `quantum_mari` | 86.6 | 89.0 | 0.438 | 0.339 |
+| Kuzushiji-MNIST | 3 | `classical` | 83.3 | 83.8 | 0.183 | 0.176 |
+| Kuzushiji-MNIST | 3 | `quantum_2023` | 81.9 | 83.5 | 0.230 | 0.228 |
+| Kuzushiji-MNIST | 3 | `quantum_declared` | 82.8 | 82.8 | 0.205 | 0.192 |
+| Kuzushiji-MNIST | 3 | `quantum_mari` | 76.4 | 79.0 | 0.412 | 0.349 |
+
+Test accuracy is on the clean test set. 6 quantum heads were more than 5 points below `classical` after 40 epochs; after 200 epochs 1 of them still was. The median gap of the 6 fell from 12.1 to 4.0 points.
+
 ## Environment
 
 Python 3.13.18, torch 2.16.0+cpu, numpy 2.5.3, pandas 3.0.5, scipy 1.18.1, matplotlib 3.11.2, platform Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39, machine x86_64.

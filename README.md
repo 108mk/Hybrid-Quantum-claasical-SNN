@@ -43,6 +43,8 @@ Test accuracy without noise (%), mean ± standard deviation over 10 seeds:
 
 ![Quantum heads minus the classical head](rebuild/results/figures/differences_vs_classical.png)
 
+**Training length.** The heads were trained for 40 epochs. In 6 runs a quantum head ended more than 5 points below the classical head. Continued to 200 epochs, 1 of the 6 still was, and the median gap of the 6 fell from 12.1 to 4.0 points.
+
 All tables, the accuracy under each noise family and the training curves: [rebuild/results/RESULTS.md](rebuild/results/RESULTS.md).
 
 <!-- results:end -->
