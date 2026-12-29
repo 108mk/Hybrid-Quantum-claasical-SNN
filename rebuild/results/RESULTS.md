@@ -289,11 +289,12 @@ Mean over seeds. The last column is the change in training loss over the final f
 
 ## Longer training of the heads
 
-6 runs were repeated with 200 head epochs instead of 40 (`results/raw_long/`). Everything else is unchanged. The first 40 epochs of every repeated run reproduce the main run exactly, so the longer run is the same training continued.
+12 runs were repeated with 200 head epochs instead of 40 (`results/raw_long/`). Everything else is unchanged. The first 40 epochs of every repeated run reproduce the main run exactly, so the longer run is the same training continued.
 
 The repeated runs are:
 
 - every run in which a quantum head was more than 5 points below the `classical` head on the clean test set after 40 epochs (6 runs: MNIST seed 1, MNIST seed 3, MNIST seed 6, MNIST seed 7, Fashion-MNIST seed 6, Kuzushiji-MNIST seed 3);
+- the other seeds of MNIST, so that every seed of MNIST exists at both training lengths.
 
 ### Runs in which a quantum head had stalled
 
@@ -325,6 +326,27 @@ The repeated runs are:
 | Kuzushiji-MNIST | 3 | `quantum_mari` | 76.4 | 79.0 | 0.412 | 0.349 |
 
 Test accuracy is on the clean test set. 6 quantum heads were more than 5 points below `classical` after 40 epochs; after 200 epochs 1 of them still was. The median gap of the 6 fell from 12.1 to 4.0 points.
+
+### MNIST: all 10 seeds at both training lengths
+
+Test accuracy without noise (%), mean ± standard deviation over seeds:
+
+| Head epochs | `snn` | `classical` | `quantum_2023` | `quantum_declared` | `quantum_mari` |
+| --- | --- | --- | --- | --- | --- |
+| 40 | 93.8 ± 0.6 | 93.2 ± 0.4 | 90.8 ± 5.2 | 92.6 ± 0.7 | 86.9 ± 7.4 |
+| 200 | 93.8 ± 0.6 | 93.2 ± 0.6 | 91.7 ± 5.1 | 93.1 ± 0.6 | 91.5 ± 2.0 |
+
+Quantum heads minus the `classical` head, mean paired difference [95% CI], percentage points:
+
+| Noise | `quantum_2023`, 40 epochs | `quantum_2023`, 200 epochs | `quantum_declared`, 40 epochs | `quantum_declared`, 200 epochs | `quantum_mari`, 40 epochs | `quantum_mari`, 200 epochs |
+| --- | --- | --- | --- | --- | --- | --- |
+| no noise | −2.37 [−6.12, +1.38] | −1.43 [−4.93, +2.06] | −0.54 [−1.14, +0.05] | −0.08 [−0.71, +0.55] | **−6.23 [−11.44, −1.03]** | **−1.64 [−3.21, −0.07]** |
+| salt and pepper | −1.43 [−4.32, +1.46] | −0.90 [−2.84, +1.03] | −0.16 [−1.62, +1.31] | −0.78 [−1.67, +0.12] | **−5.71 [−9.44, −1.99]** | **−2.72 [−5.27, −0.17]** |
+| Gaussian | −2.27 [−5.91, +1.37] | −1.26 [−4.66, +2.15] | −0.43 [−1.13, +0.27] | −0.22 [−0.92, +0.48] | **−6.53 [−11.52, −1.54]** | **−2.08 [−3.82, −0.35]** |
+| Rayleigh | −0.51 [−3.93, +2.91] | −0.23 [−1.57, +1.11] | +0.78 [−1.57, +3.13] | −0.50 [−2.24, +1.23] | **−4.81 [−8.06, −1.57]** | −2.28 [−6.21, +1.64] |
+| uniform | −1.11 [−4.71, +2.50] | −1.56 [−3.96, +0.85] | −0.18 [−2.37, +2.01] | **−1.88 [−3.09, −0.68]** | **−6.38 [−10.55, −2.22]** | **−3.50 [−6.77, −0.23]** |
+| Perlin | −2.08 [−5.38, +1.23] | −0.98 [−3.88, +1.92] | −0.21 [−1.30, +0.87] | −0.25 [−0.95, +0.44] | **−6.70 [−11.13, −2.27]** | −2.29 [−4.73, +0.15] |
+| all 72 conditions | −1.37 [−4.43, +1.69] | −1.00 [−3.07, +1.07] | −0.01 [−1.41, +1.40] | −0.82 [−1.67, +0.03] | **−5.91 [−9.79, −2.03]** | **−2.61 [−5.23, −0.00]** |
 
 ## Environment
 

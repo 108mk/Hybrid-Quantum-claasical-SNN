@@ -16,7 +16,7 @@ Each finding names its evidence. "Test" means a test in `rebuild/tests/` that an
 | 2 | The circuit allocates 45 weights and reads 20 | The "depth 2" circuit has one layer |
 | 3 | The readout on qubit 0 is always zero; input feature 0 has no effect | The quantum layer is 4-in, 4-out, not 5-in, 5-out |
 | 4 | At initialisation all circuit outputs are close to zero | Training starts from an uninformative layer |
-| 5 | The test-bench "classical" model is the whole spiking network | No parameter-matched classical head was tested |
+| 5 | The test-bench "classical" model is the whole spiking network | No classical head of the same shape was tested |
 | 6 | The data are static images shown for 10 steps | Not N-MNIST or N-CIFAR10, which the old README named |
 | 7 | The neuron is a spiking ReLU without leak | Not a leaky integrate-and-fire neuron |
 | 8 | Paths and cells were copied between notebooks | The notebooks do not run as committed |

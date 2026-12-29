@@ -45,19 +45,31 @@ Test accuracy without noise (%), mean ± standard deviation over 10 seeds:
 
 **Training length.** The heads were trained for 40 epochs. In 6 runs a quantum head ended more than 5 points below the classical head. Continued to 200 epochs, 1 of the 6 still was, and the median gap of the 6 fell from 12.1 to 4.0 points.
 
+MNIST was repeated in full with 200 head epochs (10 seeds). Difference from `classical` over all conditions [95% CI]:
+
+| Head | 40 epochs | 200 epochs |
+| --- | --- | --- |
+| `quantum_2023` | −1.37 [−4.43, +1.69] | −1.00 [−3.07, +1.07] |
+| `quantum_declared` | −0.01 [−1.41, +1.40] | −0.82 [−1.67, +0.03] |
+| `quantum_mari` | **−5.91 [−9.79, −2.03]** | **−2.61 [−5.23, −0.00]** |
+
 All tables, the accuracy under each noise family and the training curves: [rebuild/results/RESULTS.md](rebuild/results/RESULTS.md).
 
 <!-- results:end -->
 
 What the numbers say:
 
-- None of the three circuits improves accuracy, without noise or under any of the five kinds of noise.
-- The 2023 circuit is a little less accurate than the classical head almost everywhere. One possible reason
-  is in the audit: one of its five inputs is ignored and one of its five outputs is always zero.
+- None of the three circuits improves accuracy, without noise or under any of the five kinds of noise,
+  after 40 or after 200 epochs of head training.
+- The 2023 circuit is a little less accurate than the classical head on four of the five datasets. On
+  MNIST one stalled run makes the interval too wide to tell. One possible reason for the deficit is in the
+  audit: one of the circuit's five inputs is ignored and one of its five outputs is always zero.
 - A two-layer circuit that uses all the weights the notebooks allocate keeps pace with the classical head
   and does not beat it.
-- The circuit of Mari et al. is the least reliable. In some runs its training stalls well below the others
-  (first figure).
+- The circuit of Mari et al. is the slowest to train. After 40 epochs several of its runs lag far behind
+  (first figure). Five times the training roughly halves its gap on MNIST, and it is still behind.
+- One run of the 2023 circuit stayed near 77% on MNIST through 200 epochs. The classical head had no
+  such run.
 - On CIFAR-10 and Imagenette every model reaches about 42%, where guessing gives 20%. The one-layer spiking
   network learns little from these images, so those two datasets say little about the heads.
 

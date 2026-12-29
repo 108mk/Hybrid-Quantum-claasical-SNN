@@ -9,8 +9,9 @@ For every dataset and seed:
 
 The runs that produced rebuild/results:
     python rebuild/run_experiment.py --jobs 4
+    python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long --datasets mnist
     python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long \
-        --runs mnist:1 mnist:3 mnist:6 mnist:7 kmnist:3 fashionmnist:6
+        --runs fashionmnist:6 kmnist:3
 """
 
 from __future__ import annotations

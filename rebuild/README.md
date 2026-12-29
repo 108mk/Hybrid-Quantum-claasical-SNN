@@ -93,6 +93,14 @@ Test accuracy without noise (%), mean ± standard deviation over 10 seeds:
 
 **Training length.** The heads were trained for 40 epochs. In 6 runs a quantum head ended more than 5 points below the classical head. Continued to 200 epochs, 1 of the 6 still was, and the median gap of the 6 fell from 12.1 to 4.0 points.
 
+MNIST was repeated in full with 200 head epochs (10 seeds). Difference from `classical` over all conditions [95% CI]:
+
+| Head | 40 epochs | 200 epochs |
+| --- | --- | --- |
+| `quantum_2023` | −1.37 [−4.43, +1.69] | −1.00 [−3.07, +1.07] |
+| `quantum_declared` | −0.01 [−1.41, +1.40] | −0.82 [−1.67, +0.03] |
+| `quantum_mari` | **−5.91 [−9.79, −2.03]** | **−2.61 [−5.23, −0.00]** |
+
 All tables, the accuracy under each noise family and the training curves: [results/RESULTS.md](results/RESULTS.md).
 
 <!-- results:end -->
@@ -104,6 +112,9 @@ Notes:
 - `quantum_2023` and `quantum_mari` have a few runs far below the rest (first figure). A mean and a
   standard deviation describe those poorly, so `results/RESULTS.md` also gives the median, the lowest and
   the highest run.
+- Most of those runs are slow, not stuck; the paragraph on training length above gives the numbers. One
+  run of `quantum_2023` stays near 77% on MNIST through 200 epochs. With 200 epochs on MNIST no circuit is
+  ahead of the classical head and `quantum_mari` is still behind.
 - `snn`, the output layer trained together with the spiking layer, is slightly more accurate than the
   heads on MNIST and Kuzushiji-MNIST. It is not a head on frozen features, so it is a reference point and
   not part of the comparison.
@@ -155,10 +166,15 @@ The third command downloads the five datasets (about 1.1 GB with caches) into `r
 about 45 minutes on four cores. The fourth rewrites `results/RESULTS.md`, the figures and the result
 sections of the two README files.
 
-The runs with longer head training (see the end of `results/RESULTS.md`) were made with:
+The twelve runs with longer head training (see the end of `results/RESULTS.md`) take about another
+45 minutes:
 
 ```bash
-python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long --runs mnist:1 mnist:3 mnist:6 mnist:7 kmnist:3 fashionmnist:6
+python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long --datasets mnist
+```
+
+```bash
+python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long --runs fashionmnist:6 kmnist:3
 ```
 
 One dataset and seed takes about four minutes:
@@ -172,8 +188,10 @@ diff /tmp/qsnn-check/mnist_seed0_accuracy.csv rebuild/results/raw/mnist_seed0_ac
 ```
 
 Runs are deterministic: each task uses one thread and PyTorch's deterministic mode, and every random
-number comes from a seed derived from the dataset and seed number. Two runs of MNIST seed 0 on the same machine gave byte-identical files.
-Another processor or other library versions may change the last digits.
+number comes from a seed derived from the dataset and seed number. Repeating seed 0 of MNIST,
+Fashion-MNIST and CIFAR-10 on the same machine reproduced the result files exactly, and the first 40
+epochs of every 200-epoch run match the main run. Another processor or other library versions may change
+the last digits.
 
 ## Limits
 
@@ -183,8 +201,9 @@ Another processor or other library versions may change the last digits.
 - Five qubits are trivial to simulate. This is a comparison of accuracy; it says nothing about speed.
 - The 2023 numbers were not kept, so the rebuild neither confirms nor contradicts them.
 - Kuzushiji-MNIST and Imagenette stand in for files that are not public (see the table above).
-- Heads are trained for a fixed 40 epochs. `results/RESULTS.md` lists the change in training loss over the
-  last five epochs so that a reader can see how far training had levelled off.
+- Heads are trained for a fixed 40 epochs in the main run, and the quantum heads were still improving
+  slowly. Only MNIST (all ten seeds) and two single runs were continued to 200 epochs. For the other four
+  datasets it is not known how much of the gap is slow training.
 - Learning rate, batch size and the initial spread of the circuit weights are the notebooks' values. Nothing
   was tuned for any head. A tuned circuit might do better, and so might a tuned classical head.
 - The intervals are not corrected for the number of comparisons.
