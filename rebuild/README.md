@@ -35,8 +35,9 @@ Notes on the table:
 - `quantum_declared` is a reading of the notebooks' weight-count formula: the 2023 block twice, with an RX
   rotation on every qubit in between (20 + 5 + 20 = 45 weights). It does not appear in the notebooks.
   It was written for the rebuild.
-- `quantum_mari` is the circuit the notebooks' head was adapted from: Mari et al. (2020), as in the
-  PennyLane transfer-learning demo, with six layers so that its parameter count equals the classical head's.
+- `quantum_mari` is the circuit of the PennyLane transfer-learning demo, which implements Mari et al. (2020)
+  and whose structure and names the notebooks' head follows. It has six layers, as in the demo, which makes
+  its parameter count equal to the classical head's.
 - In `classical` the middle map and the last layer are both linear, as in the notebooks, so they act as
   one affine map. It has 705 parameters but the function class of 675.
 - `snn` is not a head trained on frozen features. It is the spiking network's own output layer, trained
@@ -58,13 +59,54 @@ For each of 5 datasets and 10 seeds:
 
 Everything uses Adam with learning rate 0.001 and batches of 32, as in the notebooks.
 
-Within one seed all heads start from the same random numbers, see the same batches in the same order,
-and are tested on the same noisy images and the same spikes. Differences between heads are therefore
+Within one seed the first layer of every head starts from the same weights, all heads see the same
+batches in the same order, and all are tested on the same noisy images and the same spikes. Differences between heads are therefore
 paired, and the tables give the mean paired difference over seeds with a 95% interval.
 
 ## Results
 
-_Pending: the full run is in progress. This section is filled in by the next commit._
+<!-- results:start (written by rebuild/make_report.py from the raw files; do not edit) -->
+
+In none of the 90 comparisons (5 datasets × 6 noise groups × 3 circuits) was a quantum head more accurate than the classical head of the same shape. In 47 it was less accurate; in the other 43 the 95% interval includes zero. Each comparison is a mean over 10 seeds of the difference between two heads trained on the same spiking network and tested on the same noisy images.
+
+| Head | Difference from `classical`, all datasets and conditions [95% CI] | Comparisons where it is better | Comparisons where it is worse | Runs more than 5 points below `classical`, no noise |
+| --- | --- | --- | --- | --- |
+| `quantum_2023` | **−1.27 [−1.85, −0.69]** | 0 of 30 | 20 of 30 | 1 of 50 |
+| `quantum_declared` | −0.33 [−0.76, +0.09] | 0 of 30 | 6 of 30 | 0 of 50 |
+| `quantum_mari` | **−2.06 [−3.05, −1.07]** | 0 of 30 | 21 of 30 | 5 of 50 |
+
+Differences are in percentage points of test accuracy; bold marks an interval that excludes zero.
+
+Test accuracy without noise (%), mean ± standard deviation over 10 seeds:
+
+| Dataset | `snn` | `classical` | `quantum_2023` | `quantum_declared` | `quantum_mari` |
+| --- | --- | --- | --- | --- | --- |
+| MNIST | 93.8 ± 0.6 | 93.2 ± 0.4 | 90.8 ± 5.2 | 92.6 ± 0.7 | 86.9 ± 7.4 |
+| Fashion-MNIST | 92.0 ± 0.6 | 91.4 ± 0.3 | 90.8 ± 0.6 | 91.0 ± 0.5 | 90.0 ± 1.8 |
+| Kuzushiji-MNIST | 83.8 ± 0.8 | 82.8 ± 0.6 | 80.9 ± 1.1 | 81.6 ± 1.2 | 80.0 ± 1.8 |
+| CIFAR-10 (grey, 28 px) | 41.7 ± 0.7 | 42.2 ± 0.7 | 41.5 ± 0.9 | 41.8 ± 0.6 | 41.3 ± 0.8 |
+| Imagenette (grey, 28 px) | 41.6 ± 1.2 | 42.5 ± 0.8 | 42.1 ± 0.5 | 42.3 ± 0.8 | 41.7 ± 0.6 |
+
+![Test accuracy of every run](results/figures/clean_accuracy_per_run.png)
+
+![Quantum heads minus the classical head](results/figures/differences_vs_classical.png)
+
+All tables, the accuracy under each noise family and the training curves: [results/RESULTS.md](results/RESULTS.md).
+
+<!-- results:end -->
+
+Notes:
+
+- The table of differences pools everything into one number per circuit. The per-dataset and per-noise
+  tables in `results/RESULTS.md` show the same sign almost everywhere.
+- `quantum_2023` and `quantum_mari` have a few runs far below the rest (first figure). A mean and a
+  standard deviation describe those poorly, so `results/RESULTS.md` also gives the median, the lowest and
+  the highest run.
+- `snn`, the output layer trained together with the spiking layer, is slightly more accurate than the
+  heads on MNIST and Kuzushiji-MNIST. It is not a head on frozen features, so it is a reference point and
+  not part of the comparison.
+- On CIFAR-10 and Imagenette every model reaches about 42%, where guessing gives 20%. The spiking network
+  learns little from these images, so those two datasets say little about the heads.
 
 ## Differences from the 2023 notebooks
 
@@ -75,13 +117,13 @@ _Pending: the full run is in progress. This section is filled in by the next com
 | Batch order | the same every epoch | shuffled every epoch | standard |
 | Seeds | one | ten | to put an interval on each number |
 | Classical head | defined, never trained | trained on the same frozen features | the comparison needs it |
-| Head training | up to 100 epochs, checkpoint picked by hand | 40 epochs, last epoch | no selection on results |
+| Head training | up to 100 epochs, a checkpoint saved at each | 40 epochs, last epoch used | no selection on results |
 | Noise | files written once | drawn per seed, same recipe, shared by all models | paired comparison |
 | Kuzushiji | file names of Kuzushiji-49, classes 0–4 | Kuzushiji-MNIST, classes 0–4 | the set torchvision ships; different characters |
 | CIFAR | a local 28 × 28 file, preparation unknown | CIFAR-10, luma, resized 32 to 28 | public source |
 | "INET" | a local file of unknown origin | Imagenette, luma, centre crop, resized to 28 | a stand-in, not a replication |
 | Circuit simulator | PennyLane, one sample at a time | batched state vectors in PyTorch | fast enough for ten seeds; tested against PennyLane |
-| Spiking layer | `pytorch-spiking 0.1.0` | 85 lines in `qsnn/spiking.py` | no unmaintained dependency; tested against the library |
+| Spiking layer | `pytorch-spiking 0.1.0` | re-implemented in `qsnn/spiking.py` | one dependency fewer; tested against the library |
 
 The noise recipes (levels, distributions, no clipping, one Perlin pattern per image) follow the 2023
 `data_create_*.ipynb` notebooks. `tests/test_noise.py` checks the Perlin generator against the notebook's
@@ -108,7 +150,16 @@ python rebuild/make_report.py
 ```
 
 The third command downloads the five datasets (about 1.1 GB with caches) into `rebuild/data/` and takes
-about 50 minutes on four cores. One dataset and seed takes about four minutes:
+about 45 minutes on four cores. The fourth rewrites `results/RESULTS.md`, the figures and the result
+sections of the two README files.
+
+The runs with longer head training (see the end of `results/RESULTS.md`) were made with:
+
+```bash
+python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long --runs mnist:1 mnist:3 mnist:6 mnist:7 kmnist:3 fashionmnist:6
+```
+
+One dataset and seed takes about four minutes:
 
 ```bash
 python rebuild/run_experiment.py --datasets mnist --seeds 0 --out /tmp/qsnn-check

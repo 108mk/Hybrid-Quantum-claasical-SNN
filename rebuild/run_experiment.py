@@ -7,8 +7,10 @@ For every dataset and seed:
   3. test the network and every head on the official test images of those
      classes, clean and under the 71 noise conditions of the 2023 notebooks.
 
-Example (the run that produced rebuild/results):
-    python rebuild/run_experiment.py --seeds 0 1 2 3 4 5 6 7 8 9 --jobs 4
+The runs that produced rebuild/results:
+    python rebuild/run_experiment.py --jobs 4
+    python rebuild/run_experiment.py --jobs 4 --head-epochs 200 --out rebuild/results/raw_long \
+        --runs mnist:1 mnist:3 mnist:6 mnist:7 kmnist:3 fashionmnist:6
 """
 
 from __future__ import annotations
@@ -60,13 +62,15 @@ def run_task(task: tuple[str, int, str, str, dict]) -> str:
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{dataset}_seed{seed}"
     with open(out / f"{stem}_accuracy.csv", "w", newline="") as handle:
-        writer = csv.DictWriter(handle, ["dataset", "seed", "model", "noise", "level", "accuracy", "n_test"])
+        writer = csv.DictWriter(handle, ["dataset", "seed", "model", "noise", "level", "accuracy", "n_test"],
+                                lineterminator="\n")
         writer.writeheader()
         for row in rows:
             writer.writerow({"dataset": dataset, "seed": seed, **row,
                              "accuracy": f"{row['accuracy']:.6f}", "level": f"{row['level']:g}"})
     with open(out / f"{stem}_training.csv", "w", newline="") as handle:
-        writer = csv.DictWriter(handle, ["dataset", "seed", "model", "epoch", "loss", "accuracy"])
+        writer = csv.DictWriter(handle, ["dataset", "seed", "model", "epoch", "loss", "accuracy"],
+                                lineterminator="\n")
         writer.writeheader()
         for row in curves:
             writer.writerow({"dataset": dataset, "seed": seed, **row,
@@ -86,6 +90,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--datasets", nargs="+", default=list(data.DATASETS), choices=data.DATASETS)
     parser.add_argument("--seeds", nargs="+", type=int, default=list(range(10)))
+    parser.add_argument("--runs", nargs="+", metavar="DATASET:SEED",
+                        help="run only these pairs, e.g. mnist:3 kmnist:3 (overrides --datasets and --seeds)")
     parser.add_argument("--data-dir", default=str(HERE / "data"), help="download and cache directory")
     parser.add_argument("--out", default=str(HERE / "results" / "raw"))
     parser.add_argument("--jobs", type=int, default=1, help="parallel processes (one thread each)")
@@ -99,10 +105,18 @@ def main() -> None:
     if args.head_epochs is not None:
         overrides["head_epochs"] = args.head_epochs
 
-    for name in args.datasets:                 # download once, before any worker starts
+    if args.runs:
+        pairs = [(name, int(seed)) for name, seed in (run.split(":") for run in args.runs)]
+        unknown = sorted({name for name, _ in pairs} - set(data.DATASETS))
+        if unknown:
+            parser.error(f"unknown dataset in --runs: {', '.join(unknown)}")
+    else:
+        pairs = [(name, seed) for name in args.datasets for seed in args.seeds]
+
+    for name in dict.fromkeys(name for name, _ in pairs):      # download once, before any worker starts
         data.load(name, args.data_dir)
 
-    tasks = [(name, seed, args.data_dir, args.out, overrides) for name in args.datasets for seed in args.seeds]
+    tasks = [(name, seed, args.data_dir, args.out, overrides) for name, seed in pairs]
     if args.jobs > 1:
         with multiprocessing.get_context("spawn").Pool(args.jobs) as pool:
             for message in pool.imap_unordered(run_task, tasks):

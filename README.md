@@ -17,7 +17,53 @@ same shape, three circuits and ten seeds, and commits every number.
 
 ## Result
 
-_Pending: the full run is in progress. This section is filled in by the next commit._
+<!-- results:start (written by rebuild/make_report.py from the raw files; do not edit) -->
+
+In none of the 90 comparisons (5 datasets × 6 noise groups × 3 circuits) was a quantum head more accurate than the classical head of the same shape. In 47 it was less accurate; in the other 43 the 95% interval includes zero. Each comparison is a mean over 10 seeds of the difference between two heads trained on the same spiking network and tested on the same noisy images.
+
+| Head | Difference from `classical`, all datasets and conditions [95% CI] | Comparisons where it is better | Comparisons where it is worse | Runs more than 5 points below `classical`, no noise |
+| --- | --- | --- | --- | --- |
+| `quantum_2023` | **−1.27 [−1.85, −0.69]** | 0 of 30 | 20 of 30 | 1 of 50 |
+| `quantum_declared` | −0.33 [−0.76, +0.09] | 0 of 30 | 6 of 30 | 0 of 50 |
+| `quantum_mari` | **−2.06 [−3.05, −1.07]** | 0 of 30 | 21 of 30 | 5 of 50 |
+
+Differences are in percentage points of test accuracy; bold marks an interval that excludes zero.
+
+Test accuracy without noise (%), mean ± standard deviation over 10 seeds:
+
+| Dataset | `snn` | `classical` | `quantum_2023` | `quantum_declared` | `quantum_mari` |
+| --- | --- | --- | --- | --- | --- |
+| MNIST | 93.8 ± 0.6 | 93.2 ± 0.4 | 90.8 ± 5.2 | 92.6 ± 0.7 | 86.9 ± 7.4 |
+| Fashion-MNIST | 92.0 ± 0.6 | 91.4 ± 0.3 | 90.8 ± 0.6 | 91.0 ± 0.5 | 90.0 ± 1.8 |
+| Kuzushiji-MNIST | 83.8 ± 0.8 | 82.8 ± 0.6 | 80.9 ± 1.1 | 81.6 ± 1.2 | 80.0 ± 1.8 |
+| CIFAR-10 (grey, 28 px) | 41.7 ± 0.7 | 42.2 ± 0.7 | 41.5 ± 0.9 | 41.8 ± 0.6 | 41.3 ± 0.8 |
+| Imagenette (grey, 28 px) | 41.6 ± 1.2 | 42.5 ± 0.8 | 42.1 ± 0.5 | 42.3 ± 0.8 | 41.7 ± 0.6 |
+
+![Test accuracy of every run](rebuild/results/figures/clean_accuracy_per_run.png)
+
+![Quantum heads minus the classical head](rebuild/results/figures/differences_vs_classical.png)
+
+All tables, the accuracy under each noise family and the training curves: [rebuild/results/RESULTS.md](rebuild/results/RESULTS.md).
+
+<!-- results:end -->
+
+What the numbers say:
+
+- None of the three circuits improves accuracy, without noise or under any of the five kinds of noise.
+- The 2023 circuit is a little less accurate than the classical head almost everywhere. One possible reason
+  is in the audit: one of its five inputs is ignored and one of its five outputs is always zero.
+- A two-layer circuit that uses all the weights the notebooks allocate keeps pace with the classical head
+  and does not beat it.
+- The circuit of Mari et al. is the least reliable. In some runs its training stalls well below the others
+  (first figure).
+- On CIFAR-10 and Imagenette every model reaches about 42%, where guessing gives 20%. The one-layer spiking
+  network learns little from these images, so those two datasets say little about the heads.
+
+What they do not say:
+
+- Nothing about speed. Five qubits are simulated exactly on an ordinary computer; no quantum device was used.
+- Nothing about larger circuits, deeper spiking networks or event-camera data.
+- Nothing about the 2023 numbers, which were not kept.
 
 ## Contents
 

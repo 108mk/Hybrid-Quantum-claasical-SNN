@@ -2,7 +2,8 @@
 """Turn rebuild/results/raw into summary tables, two figures and RESULTS.md.
 
 Every number in RESULTS.md is computed here from the per-run CSV files; nothing
-is typed by hand.
+is typed by hand. The result sections of the two README files (between the
+"results:start" and "results:end" markers) are rewritten from the same numbers.
 
     python rebuild/make_report.py
 """
@@ -152,10 +153,14 @@ def longer_training(raw_long: Path, accuracy: pd.DataFrame, training: pd.DataFra
         was_below = wide_main[REFERENCE] - wide_main[model] > GAP
         below_main += int(was_below.sum())
         below_long += int(((wide_long[REFERENCE] - wide_long[model] > GAP) & was_below).sum())
+    # the rule the repeated runs were chosen by: some quantum head more than GAP below the reference, clean test set
+    all_main = accuracy[accuracy.noise == "clean"].pivot_table(index=["dataset", "seed"], columns="model",
+                                                               values="accuracy") * 100
+    by_rule = {run for run in all_main.index if (all_main.loc[run, REFERENCE] - all_main.loc[run, QUANTUM] > GAP).any()}
+    runs = {(m["dataset"], m["seed"]) for m in long_meta}
     return {"table": table, "epochs_long": sorted(epochs_long), "epochs_main": epochs_main, "same_start": same_start,
-            "below_main": below_main, "below_long": below_long,
-            "runs": sorted({(m["dataset"], m["seed"]) for m in long_meta},
-                           key=lambda run: (data.DATASETS.index(run[0]), run[1]))}
+            "below_main": below_main, "below_long": below_long, "matches_rule": runs == by_rule,
+            "runs": sorted(runs, key=lambda run: (data.DATASETS.index(run[0]), run[1]))}
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +221,7 @@ def figure_runs(groups: pd.DataFrame, datasets: list[str], path: Path, n_seeds: 
 def figure_differences(diffs: pd.DataFrame, datasets: list[str], path: Path, n_seeds: int) -> None:
     order = list(GROUP_NAMES)
     width, height = 2.25 * len(datasets) + 1.9, 5.0
-    fig, axes = plt.subplots(1, len(datasets), figsize=(width, height), sharey=True, sharex=True)
+    fig, axes = plt.subplots(1, len(datasets), figsize=(width, height), sharey=True)
     axes = np.atleast_1d(axes)
     offsets = np.linspace(0.24, -0.24, len(QUANTUM))
     for ax, dataset in zip(axes, datasets):
@@ -233,13 +238,15 @@ def figure_differences(diffs: pd.DataFrame, datasets: list[str], path: Path, n_s
         ax.set_title(DATASET_NAMES[dataset], fontsize=10.5, color=INK, loc="left", pad=8)
         ax.set_yticks(range(len(order)), [GROUP_NAMES[g] for g in order])
         ax.set_ylim(len(order) - 0.5, -0.5)
+        ax.margins(x=0.08)
         for boundary in np.arange(0.5, len(order) - 0.5):
             ax.axhline(boundary, color=GRID, linewidth=0.8, zorder=0)
     axes[0].tick_params(axis="y", labelsize=10, colors=INK)
     left = 1.55 / width
     fig.subplots_adjust(left=left, right=1 - 0.15 / width, top=1 - 1.15 / height, bottom=1.15 / height, wspace=0.08)
     fig.text((left + 1 - 0.15 / width) / 2, 0.62 / height,
-             "accuracy of the quantum head minus accuracy of the classical head (percentage points)",
+             "accuracy of the quantum head minus accuracy of the classical head (percentage points); "
+             "each panel has its own scale",
              fontsize=10, color=INK_2, ha="center")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.1 / width, 1 - 0.42 / height), ncol=3,
@@ -440,9 +447,10 @@ def write_results(out: Path, accuracy, training, meta, table, diffs, diffs_snn, 
         runs = ", ".join(f"{DATASET_NAMES[d]} seed {k}" for d, k in longer["runs"])
         lines += [
             "## Longer training of the heads", "",
-            f"The {len(longer['runs'])} runs with the largest gap, on the clean test set, between the `{REFERENCE}` head "
-            f"and the worst quantum head were repeated with {epochs} head epochs instead of {longer['epochs_main']} "
-            f"(`results/raw_long/`): {runs}. Everything else is unchanged.", "",
+            (f"Every run in which a quantum head was more than {GAP:g} points below the `{REFERENCE}` head on the clean "
+             f"test set ({len(longer['runs'])} runs)" if longer["matches_rule"] else f"{len(longer['runs'])} runs")
+            + f" was repeated with {epochs} head epochs instead of {longer['epochs_main']} (`results/raw_long/`): {runs}. "
+            "Everything else is unchanged.", "",
             (f"The first {longer['epochs_main']} epochs of every repeated run reproduce the main run exactly, "
              "so each row below is the same training continued."
              if longer["same_start"] else
@@ -462,6 +470,64 @@ def write_results(out: Path, accuracy, training, meta, table, diffs, diffs_snn, 
     env = json.loads((out / "environment.json").read_text())
     lines += ["## Environment", "", ", ".join(f"{key} {value}" for key, value in env.items()) + ".", ""]
     (out / "RESULTS.md").write_text("\n".join(lines))
+
+
+START = "<!-- results:start (written by rebuild/make_report.py from the raw files; do not edit) -->"
+END = "<!-- results:end -->"
+
+
+def summary_block(table, diffs, pooled, spread, longer, datasets, n_seeds, figures: str, results: str) -> str:
+    """The short result section shared by the two README files."""
+    cells = diffs[diffs.model.isin(QUANTUM)]
+    above, below = int((cells.ci_low > 0).sum()), int((cells.ci_high < 0).sum())
+    n_cells = len(cells)
+    shape = f"{len(datasets)} datasets × {len(GROUP_NAMES)} noise groups × {len(QUANTUM)} circuits"
+    lead = (f"In none of the {n_cells} comparisons ({shape}) was a quantum head more accurate than the classical head "
+            "of the same shape." if above == 0 else
+            f"In {above} of the {n_cells} comparisons ({shape}) a quantum head was more accurate than the classical "
+            "head of the same shape.")
+    lines = [
+        START, "",
+        f"{lead} In {below} it was less accurate; in the other {n_cells - above - below} the 95% interval includes zero. "
+        f"Each comparison is a mean over {n_seeds} seeds of the difference between two heads trained on the same "
+        "spiking network and tested on the same noisy images.", "",
+        _md_table(
+            ["Head", "Difference from `classical`, all datasets and conditions [95% CI]", "Comparisons where it is better",
+             "Comparisons where it is worse", f"Runs more than {GAP:g} points below `classical`, no noise"],
+            [[f"`{m}`", _interval(pooled[pooled.model == m].iloc[0]),
+              f"{int((cells[cells.model == m].ci_low > 0).sum())} of {len(cells[cells.model == m])}",
+              f"{int((cells[cells.model == m].ci_high < 0).sum())} of {len(cells[cells.model == m])}",
+              f"{int(spread[spread.model == m].runs_well_below_reference.sum())} of {int(spread[spread.model == m].n_seeds.sum())}"]
+             for m in QUANTUM]), "",
+        "Differences are in percentage points of test accuracy; bold marks an interval that excludes zero.", "",
+        f"Test accuracy without noise (%), mean ± standard deviation over {n_seeds} seeds:", "",
+        _md_table(["Dataset"] + [f"`{m}`" for m in MODELS],
+                  [[DATASET_NAMES[d]] + [_pm(*table[(table.dataset == d) & (table.noise == "clean") & (table.model == m)]
+                                              [["mean", "sd"]].iloc[0]) for m in MODELS] for d in datasets]), "",
+        f"![Test accuracy of every run]({figures}/clean_accuracy_per_run.png)", "",
+        f"![Quantum heads minus the classical head]({figures}/differences_vs_classical.png)", "",
+    ]
+    if longer is not None:
+        epochs = " and ".join(str(e) for e in longer["epochs_long"])
+        lines += [
+            f"In {longer['below_main']} runs a quantum head ended more than {GAP:g} points below the classical head. "
+            f"Training those heads for {epochs} epochs instead of {longer['epochs_main']} left {longer['below_long']} "
+            f"of the {longer['below_main']} still more than {GAP:g} points below.", "",
+        ]
+    lines += [f"All tables, the accuracy under each noise family and the training curves: [{results}]({results}).", "", END]
+    return "\n".join(lines)
+
+
+def inject(readme: Path, block: str) -> bool:
+    """Replace the text between the result markers of a README; return whether the markers were found."""
+    if not readme.exists():
+        return False
+    text = readme.read_text()
+    if START not in text or END not in text:
+        return False
+    head, rest = text.split(START, 1)
+    readme.write_text(head + block + rest.split(END, 1)[1])
+    return True
 
 
 def main() -> None:
@@ -502,6 +568,12 @@ def main() -> None:
     figure_curves(accuracy, datasets, out / "figures" / "accuracy_vs_noise.png", n_seeds)
     write_results(out, accuracy, training, meta, table, diffs, diffs_snn, pooled, spread, longer, datasets, n_seeds)
     print(f"wrote {out / 'RESULTS.md'} from {len(meta)} runs ({len(datasets)} datasets, {n_seeds} seeds)")
+    if out.resolve() == (HERE / "results").resolve():      # the committed results: refresh the README sections
+        for readme, figures, results in ((HERE / "README.md", "results/figures", "results/RESULTS.md"),
+                                         (HERE.parent / "README.md", "rebuild/results/figures", "rebuild/results/RESULTS.md")):
+            block = summary_block(table, diffs, pooled, spread, longer, datasets, n_seeds, figures, results)
+            if inject(readme, block):
+                print(f"updated the result section of {readme}")
 
 
 if __name__ == "__main__":
