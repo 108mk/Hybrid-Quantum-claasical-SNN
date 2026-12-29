@@ -104,8 +104,8 @@ The 2023 version of this README, checked against the notebooks:
   They contain no event-camera data.
 - It called the quantum part a "Quantum VQE". The circuit is a variational layer inside a classifier,
   not a variational quantum eigensolver.
-- It said that a conclusive quantum speed-up was not apparent. Speed was never measured, and the notebooks
-  kept no accuracy figures. The measured result is the one above.
+- It said that a conclusive quantum speed-up was not apparent. The notebooks measure accuracy, not speed,
+  and kept no figures. The measured result is the one above.
 - It said that gradient-based training is not always suitable for spiking networks. Nothing in this
   repository tests that statement.
 
@@ -141,8 +141,8 @@ Details, run times and limits are in [`rebuild/README.md`](rebuild/README.md).
 
 ## How the rebuild was made
 
-The 2023 notebooks are my own work from the internship. The audit and the code in `rebuild/` were written
-in December 2026 with an AI coding assistant (Claude Code) at my direction.
+The 2023 notebooks date from the internship and are unchanged. The audit and the code in `rebuild/` were
+written in December 2026 with an AI coding assistant (Claude Code) at my direction.
 
 ## References
 

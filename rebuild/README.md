@@ -183,6 +183,8 @@ Another processor or other library versions may change the last digits.
 - Kuzushiji-MNIST and Imagenette stand in for files that are not public (see the table above).
 - Heads are trained for a fixed 40 epochs. `results/RESULTS.md` lists the change in training loss over the
   last five epochs so that a reader can see how far training had levelled off.
+- Learning rate, batch size and the initial spread of the circuit weights are the notebooks' values. Nothing
+  was tuned for any head. A tuned circuit might do better, and so might a tuned classical head.
 - The intervals are not corrected for the number of comparisons.
 
 ## Layout
