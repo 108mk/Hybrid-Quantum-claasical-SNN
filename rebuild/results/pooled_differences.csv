@@ -1,0 +1,5 @@
+model,reference,mean_diff,ci_low,ci_high,n_seeds,seeds_above_zero
+snn,classical,0.5279,0.1857,0.8702,10,9
+quantum_2023,classical,-1.2658,-1.8453,-0.6863,10,0
+quantum_declared,classical,-0.332,-0.7575,0.0935,10,4
+quantum_mari,classical,-2.0578,-3.049,-1.0665,10,1

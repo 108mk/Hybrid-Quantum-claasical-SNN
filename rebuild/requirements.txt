@@ -1,0 +1,12 @@
+# Versions the committed results were produced with (Python 3.13, CPU only).
+# CPU wheels of torch: pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0 torchvision==0.29.2
+torch==2.16.0
+torchvision==0.29.2
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+matplotlib==3.11.2
+# tests only
+pytest==9.1.1
+pennylane==0.45.1          # reference for the circuits
+pytorch-spiking==0.1.0     # reference for the spiking layer (the library the 2023 notebooks use)

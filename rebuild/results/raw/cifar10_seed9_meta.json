@@ -1,0 +1,25 @@
+{
+  "classes": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "config": {
+    "backbone_epochs": 30,
+    "batch_size": 32,
+    "dt": 0.01,
+    "eval_chunk": 1000,
+    "head_epochs": 40,
+    "lr": 0.001,
+    "n_hidden": 128,
+    "n_steps": 10,
+    "n_train": 5000
+  },
+  "dataset": "cifar10",
+  "n_test": 5000,
+  "n_train": 5000,
+  "seconds": 211,
+  "seed": 9
+}

@@ -1,0 +1,9 @@
+# macOS and Jupyter leftovers
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# downloaded datasets (rebuild/run_experiment.py fetches them)
+rebuild/data/
